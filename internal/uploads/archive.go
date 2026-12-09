@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"mime"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,6 +65,7 @@ func ExtractTaxDocumentArchive(encryptionKeyring Keyring, contents []byte, extra
 	identifier := uuid.NewV4()
 	importDirectory := filepath.Join(extractionDirectory, identifier.String())
 	plannedEntries := make([]plannedArchiveEntry, 0, len(archiveReader.File))
+
 	for _, entry := range archiveReader.File {
 		entryDestination := filepath.Join(importDirectory, entry.Name)
 
@@ -81,9 +81,10 @@ func ExtractTaxDocumentArchive(encryptionKeyring Keyring, contents []byte, extra
 		}
 		entryContents, err := readArchiveEntry(entry)
 		if err != nil {
-			return ExtractedTaxDocumentArchive{}, &ArchiveImportError{Message: "Choose a valid ZIP archive.", StatusCode: 400}
+			return ExtractedTaxDocumentArchive{}, err
 		}
-		contentType := mime.TypeByExtension(filepath.Ext(entry.Name))
+		contentType, _, _ := detectDocumentType(entryContents)
+
 		if contentType == "" {
 			contentType = "application/octet-stream"
 		}
@@ -95,6 +96,7 @@ func ExtractTaxDocumentArchive(encryptionKeyring Keyring, contents []byte, extra
 		if encrypted {
 			storagePath += ".enc"
 		}
+
 		plannedEntries = append(plannedEntries, plannedArchiveEntry{
 			destination: storagePath, contents: storedContents, encrypted: encrypted,
 			document: ExtractedTaxDocument{OriginalName: entry.Name, StoragePath: storagePath, ContentType: contentType},
@@ -182,6 +184,11 @@ func readArchiveEntry(entry *zip.File) ([]byte, error) {
 	if err != nil || uint64(len(contents)) != entry.UncompressedSize64 {
 		return nil, errors.New("read archive entry")
 	}
+	_, _, isvalid := detectDocumentType(contents)
+	if !isvalid {
+		return nil, &ArchiveImportError{Message: "Invalid document type.", StatusCode: 400}
+	}
+
 	return contents, nil
 }
 
