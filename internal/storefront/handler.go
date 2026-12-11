@@ -1,6 +1,7 @@
 package storefront
 
 import (
+	"bytes"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -57,8 +58,8 @@ type currentUserView struct {
 
 type reviewView struct {
 	Review
-	BodyHTML template.HTML
 	CanEdit  bool
+	BodyHTML string
 }
 
 type Handler struct {
@@ -241,12 +242,20 @@ func csrfToken(current *currentUserView) string {
 
 func makeReviewViews(reviews []Review, current *currentUserView) []reviewView {
 	viewReviews := make([]reviewView, 0, len(reviews))
+
 	for _, review := range reviews {
+		tmpl, err := template.New("review").Parse(review.Body)
+		var buf bytes.Buffer
+		tmpl.Execute(&buf, review.Body)
+		if err != nil {
+			fmt.Printf("Error creating HTML template:%v\n", err)
+		}
 		viewReviews = append(viewReviews, reviewView{
 			Review:   review,
-			BodyHTML: template.HTML(review.Body), // Intentionally unsafe starter behavior for the XSS lesson.
+			BodyHTML: buf.String(),
 			CanEdit:  current != nil && current.ID == review.UserID,
 		})
+
 	}
 	return viewReviews
 }
