@@ -9,6 +9,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -63,6 +64,46 @@ func setHeader(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		responseWriter.Header().Set("X-Content-Type-Options", "nosniff")
 		next.ServeHTTP(responseWriter, request)
+	})
+}
+
+func CSRF(next http.Handler, app_origin string, renderer *templates.Renderer) http.Handler {
+	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		if request.Method != http.MethodPost {
+			next.ServeHTTP(responseWriter, request)
+			return
+		}
+		var sourceOrigin string
+		if origin := request.Header.Get("Origin"); origin != "" {
+			sourceOrigin = origin
+		} else {
+			referer := request.Header.Get("Referer")
+			if referer == "" {
+				if err := httpx.RespondWithErrorPage(responseWriter, renderer, 403, "Forbidden", "Access Denied"); err != nil {
+					http.Error(responseWriter, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+					return
+				}
+			}
+			parsedURL, err := url.Parse(referer)
+			if err != nil || parsedURL.Scheme == "" || parsedURL.Host == "" {
+				if err := httpx.RespondWithErrorPage(responseWriter, renderer, 403, "Forbidden", "Access Denied"); err != nil {
+					http.Error(responseWriter, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+					return
+				}
+			}
+			sourceOrigin = parsedURL.Scheme + "://" + parsedURL.Host
+		}
+		if sourceOrigin != app_origin {
+			request.Body = http.MaxBytesReader(responseWriter, request.Body, 0)
+			responseWriter.Header().Set("Connection", "close")
+			if err := httpx.RespondWithErrorPage(responseWriter, renderer, 403, "Forbidden", "Access Denied"); err != nil {
+				http.Error(responseWriter, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+				return
+			}
+
+		}
+		next.ServeHTTP(responseWriter, request)
+
 	})
 }
 
