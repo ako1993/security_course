@@ -67,6 +67,13 @@ func setHeader(next http.Handler) http.Handler {
 	})
 }
 
+func send_CSP(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(responsewriter http.ResponseWriter, request *http.Request) {
+		responsewriter.Header().Set("Content-Security-Policy", " default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'")
+		next.ServeHTTP(responsewriter, request)
+	})
+}
+
 func CSRF(next http.Handler, app_origin string, renderer *templates.Renderer) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
