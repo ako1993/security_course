@@ -70,8 +70,9 @@ func setHeader(next http.Handler) http.Handler {
 func send_CSP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(responsewriter http.ResponseWriter, request *http.Request) {
 		nonce := httpx.CSPNonce(request.Context())
-		csp := fmt.Sprintf(" default-src 'self'; script-src 'self' 'nonce-%s'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'", nonce)
+		csp := fmt.Sprintf(" default-src 'self'; script-src 'self' 'nonce-%s'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'", nonce)
 		responsewriter.Header().Set("Content-Security-Policy", csp)
+		responsewriter.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		next.ServeHTTP(responsewriter, request)
 	})
 }
