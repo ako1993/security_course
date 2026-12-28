@@ -69,25 +69,6 @@ func securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-func setHeader(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		responseWriter.Header().Set("X-Content-Type-Options", "nosniff")
-		next.ServeHTTP(responseWriter, request)
-	})
-}
-
-func send_CSP(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(responsewriter http.ResponseWriter, request *http.Request) {
-		nonce := httpx.CSPNonce(request.Context())
-		csp := fmt.Sprintf(" default-src 'self'; script-src 'self' 'nonce-%s'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'", nonce)
-		responsewriter.Header().Set("Content-Security-Policy", csp)
-		responsewriter.Header().Set("X-Frame-Options", "SAMEORIGIN")
-		responsewriter.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-
-		next.ServeHTTP(responsewriter, request)
-	})
-}
-
 func CSRF(next http.Handler, app_origin string, renderer *templates.Renderer) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodPost {
