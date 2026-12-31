@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/joho/godotenv"
 )
 
 const (
@@ -36,6 +38,7 @@ type Config struct {
 	MaxPublicProductResults    int
 	ActiveEncryptionKeyVersion string
 	EncryptionKeys             map[string][32]byte
+	DownloadSigningKey         [32]byte
 }
 
 type AttackerLabConfig struct {
@@ -43,10 +46,16 @@ type AttackerLabConfig struct {
 }
 
 func Load(workingDirectory string) (Config, error) {
+	envPath := filepath.Join(workingDirectory, ".env")
+	_ = godotenv.Load(envPath)
+
 	return Parse(processEnvironment(), workingDirectory)
 }
 
 func LoadAttackerLab(workingDirectory string) (AttackerLabConfig, error) {
+	envPath := filepath.Join(workingDirectory, ".env")
+	_ = godotenv.Load(envPath) // inline env vars override automatically
+
 	return ParseAttackerLab(processEnvironment())
 }
 
@@ -77,6 +86,18 @@ func Parse(environment map[string]string, workingDirectory string) (Config, erro
 	if databasePath == "" {
 		databasePath = filepath.Join(workingDirectory, "data", defaultDatabaseFilename)
 	}
+	DOWNLOAD_SIGNING_KEY, err := requireEnvironmentVariable(environment, "DOWNLOAD_SIGNING_KEY")
+	if err != nil {
+		return Config{}, err
+	}
+	var out [32]byte
+	if len(DOWNLOAD_SIGNING_KEY) != 64 {
+		return Config{}, errors.New("Invalid download key length")
+	}
+	_, err = hex.Decode(out[:], []byte(DOWNLOAD_SIGNING_KEY))
+	if err != nil {
+		return Config{}, errors.New("invalid hex string")
+	}
 	PAWPAL_API_KEY, err := requireEnvironmentVariable(environment, "PAWPAL_API_KEY")
 	if err != nil {
 		return Config{}, err
@@ -93,6 +114,7 @@ func Parse(environment map[string]string, workingDirectory string) (Config, erro
 		MaxPublicProductResults:    MaxPublicProductResults,
 		ActiveEncryptionKeyVersion: activeEncryptionKeyVersion,
 		EncryptionKeys:             encryptionKeys,
+		DownloadSigningKey:         out,
 	}, nil
 }
 
